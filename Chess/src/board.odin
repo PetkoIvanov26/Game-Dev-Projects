@@ -31,7 +31,7 @@ init_board :: proc() {
 				color = rl.WHITE
 			}
 			piece: ^Chess_Piece
-			piece_color := i == 7 || i == 6 ? rl.WHITE : i == 1 || i == 0 ? rl.BLACK : rl.BLANK
+			piece_color := i == 7 || i == 6 ? Color.WHITE : i == 1 || i == 0 ? Color.BLACK : nil
 			if (i == 0 || i == 7) {
 				piece = new(Chess_Piece)
 				piece^ = create_back_rank_piece(j, piece_color, rl.Vector2{f32(j), f32(i)})
@@ -53,7 +53,7 @@ init_board :: proc() {
 	}
 }
 
-get_tile_by_coodrinates :: proc(coordinates: rl.Vector2) -> (^Tile, bool) {
+get_tile_by_coodrinates :: proc(board: []Tile, coordinates: rl.Vector2) -> (^Tile, bool) {
 	index: int = int(coordinates.y) * 8 + int(coordinates.x)
 	if !position_within_bounds(coordinates) {
 		return nil, false

@@ -98,6 +98,7 @@ handle_input :: proc() {
 
 		if (selected_piece != nil) {
 			selected_piece.is_selected = false
+			clear_possible_moves()
 		}
 
 		selected_tile = nil
@@ -112,8 +113,11 @@ handle_input :: proc() {
 	mouse_coordinates: rl.Vector2 = rl.GetMousePosition()
 	x := mouse_coordinates.x / tile_size
 	y := mouse_coordinates.y / tile_size
+	position := rl.Vector2{x, y}
 
-	tile, found := get_tile_by_coodrinates(rl.Vector2{x, y})
+	tile, found := get_tile_by_coodrinates(board[:], position)
+
+	position = rl.Vector2{tile.bounds.x, tile.bounds.y}
 
 	if !found {
 		return
@@ -121,7 +125,19 @@ handle_input :: proc() {
 
 	if (selected_tile != nil) {
 		selected_tile.is_selected = false
+	}
 
+	if selected_piece != nil && is_position_in_legal_moves(position) {
+		make_move(position, tile)
+
+		selected_piece.is_selected = false
+		selected_tile.is_selected = false
+		selected_piece = nil
+		selected_tile = nil
+		clear_possible_moves()
+
+		player_turn = player_turn == .WHITE ? .BLACK : .WHITE
+		return
 	}
 
 	if selected_piece != nil {
@@ -131,10 +147,15 @@ handle_input :: proc() {
 	selected_tile.is_selected = true
 	if tile.piece == nil {
 		selected_piece = nil
+		clear_possible_moves()
 		return
 	}
 
+	if player_turn != tile.piece.color {
+		return
+	}
 	selected_piece = tile.piece
 	selected_piece.is_selected = true
 	populate_possible_moves()
+
 }
