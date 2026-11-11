@@ -45,3 +45,20 @@ get_piece_texture :: proc(color: Color, type: Piece_Type) -> rl.Rectangle {
 
 	return texture_rect
 }
+
+calculate_texture_destination :: proc(piece: Chess_Piece, rect: rl.Rectangle) -> rl.Rectangle {
+	src := piece.texture_source
+
+	scale := min(rect.width / src.width, rect.height / src.height)
+	draw_width := src.width * scale
+	draw_height := src.height * scale
+
+	dest := rl.Rectangle {
+		rect.x * rect.width + (rect.width - draw_width) / 2,
+		rect.y * rect.height + (rect.height - draw_height) / 2,
+		draw_width,
+		draw_height,
+	}
+
+	return dest
+}

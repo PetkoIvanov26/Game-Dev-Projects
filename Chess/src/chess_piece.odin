@@ -8,7 +8,13 @@ Chess_Piece :: struct {
 	position:       rl.Vector2,
 	color:          Color,
 	movement_type:  Movement_Type,
-	is_selected:    bool,
+	has_moved:      bool,
+	en_passant:     bool,
+}
+
+Check :: struct {
+	is_checked: bool,
+	color:      Color,
 }
 
 Movement_Type :: enum {
@@ -42,6 +48,7 @@ knight_movements: [8]rl.Vector2 = {
 }
 
 rook_movements: [4]rl.Vector2 = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
+rook_castle_movements: [2]rl.Vector2 = {{3, 0}, {-2, 0}}
 bishop_movements: [4]rl.Vector2 = {{-1, -1}, {-1, 1}, {1, 1}, {1, -1}}
 king_movements: [8]rl.Vector2 = {
 	{-1, 0},
@@ -53,12 +60,16 @@ king_movements: [8]rl.Vector2 = {
 	{1, -1},
 	{1, 1},
 }
+king_castle_movements: [2]rl.Vector2 = {{-2, 0}, {2, 0}}
+pawn_black_attack_movements: [2]rl.Vector2 = {{1, 1}, {-1, 1}}
+pawn_white_attack_movement: [2]rl.Vector2 = {{1, -1}, {-1, -1}}
 
 back_rank := [8]Piece_Type{.ROOK, .KNIGHT, .BISHOP, .QUEEN, .KING, .BISHOP, .KNIGHT, .ROOK}
 
 selected_piece: ^Chess_Piece
 black_king: Chess_Piece
 white_king: Chess_Piece
+check_tracking: [2]Check = {{false, .WHITE}, {false, .BLACK}}
 
 get_movement :: proc(piece: Chess_Piece) -> [dynamic; 8]rl.Vector2 {
 	movements: [dynamic; 8]rl.Vector2
@@ -76,7 +87,7 @@ get_movement :: proc(piece: Chess_Piece) -> [dynamic; 8]rl.Vector2 {
 	case .KING:
 		append(&movements, ..king_movements[:])
 	case .PAWN:
-		if piece.position.y == 1 || piece.position.y == 6 {
+		if (piece.position.y == 1 || piece.position.y == 6) && !piece.has_moved {
 			possible_moves :=
 				piece.color == .BLACK ? [2]rl.Vector2{{0, 2}, {0, 1}} : [2]rl.Vector2{{0, -2}, {0, -1}}
 			append(&movements, ..possible_moves[:])
@@ -87,6 +98,17 @@ get_movement :: proc(piece: Chess_Piece) -> [dynamic; 8]rl.Vector2 {
 	return movements
 }
 
+get_attack :: proc(piece: Chess_Piece) -> [2]rl.Vector2 {
+	attack_movements: [2]rl.Vector2
+	if piece.type != .PAWN {
+		return rl.Vector2{0.0, 0.0}
+	}
+	attack_movements =
+		piece.color == .BLACK ? pawn_black_attack_movements : pawn_white_attack_movement
+
+	return attack_movements
+}
+
 is_firendly_piece :: proc(color_1: Color, color_2: Color) -> bool {
 	return color_1 == color_2
 }
@@ -95,7 +117,7 @@ create_back_rank_piece :: proc(index: int, color: Color, position: rl.Vector2) -
 	type := back_rank[index]
 	texture := get_piece_texture(color, type)
 	movement_type := resolve_movement_type(type)
-	chess_piece := Chess_Piece{type, texture, position, color, movement_type, false}
+	chess_piece := Chess_Piece{type, texture, position, color, movement_type, false, false}
 
 	if type == .KING {
 		if color == .WHITE {
@@ -112,7 +134,7 @@ create_pawn_piece :: proc(color: Color, position: rl.Vector2) -> Chess_Piece {
 	texture := get_piece_texture(color, .PAWN)
 	movement_type := resolve_movement_type(.PAWN)
 
-	return Chess_Piece{.PAWN, texture, position, color, movement_type, false}
+	return Chess_Piece{.PAWN, texture, position, color, movement_type, false, false}
 }
 
 resolve_movement_type :: proc(type: Piece_Type) -> Movement_Type {
@@ -135,6 +157,6 @@ resolve_movement_type :: proc(type: Piece_Type) -> Movement_Type {
 	return movement_type
 }
 
-get_king :: proc(color: Color) -> Chess_Piece {
-	return .WHITE == color ? white_king : black_king
+get_king :: proc(color: Color) -> ^Chess_Piece {
+	return .WHITE == color ? &white_king : &black_king
 }

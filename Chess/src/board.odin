@@ -81,3 +81,34 @@ position_within_bounds :: proc(position: rl.Vector2) -> bool {
 
 	return true
 }
+
+find_king :: proc(board: []Tile, color: Color) -> ^Chess_Piece {
+	for tile in board {
+		if tile.piece == nil {
+			continue
+		}
+
+		piece := tile.piece
+		if piece.type == .KING && piece.color == color {
+			return piece
+		}
+	}
+
+	return nil
+}
+
+get_tiles_in_row :: proc(row: f32) -> [8]Tile {
+	row_of_elements: [8]Tile
+	index := 0
+	for tile in board {
+		if index >= 8 {
+			break
+		}
+		if row == tile.bounds.y {
+			row_of_elements[index] = tile
+			index += 1
+		}
+	}
+
+	return row_of_elements
+}
