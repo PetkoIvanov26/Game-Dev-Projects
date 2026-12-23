@@ -4,7 +4,7 @@ import rl "vendor:raylib"
 
 
 main :: proc() {
-	rl.InitWindow(800, 800, "Chess")
+	rl.InitWindow(1080, 720, "Chess")
 	rl.SetTargetFPS(60)
 	defer rl.CloseWindow()
 	init_textures()

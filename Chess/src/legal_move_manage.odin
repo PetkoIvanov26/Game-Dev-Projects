@@ -1,13 +1,20 @@
 package main
 
+import "core:fmt"
 import rl "vendor:raylib"
 
 legal_moves: [dynamic]rl.Vector2
 player_turn: Color = .WHITE
+side_to_move_in_check: bool
+game_outcome: Game_Outcome
+Game_Outcome :: enum {
+	WIN,
+	DRAW,
+}
 
 populate_possible_moves :: proc() {
 	legal_moves = get_possible_moves(selected_piece^, board[:])
-	legal_moves = filter_only_legal_moves(board[:], &legal_moves)
+	legal_moves = filter_only_legal_moves(board[:], &legal_moves, selected_piece^)
 }
 
 clear_possible_moves :: proc() {
@@ -42,9 +49,10 @@ make_move :: proc(position: rl.Vector2, tile: ^Tile) {
 		(delta_x == 1 || delta_x == -1)
 
 	if is_castle {
-		handle_castle(delta_y, position.y)
+		handle_castle(delta_x, position.y)
 	}
 
+	captured_piece := tile.piece
 	if is_en_passant {
 		capture_square := rl.Vector2{position.x, piece_old_position.y}
 		captured_tile, found := get_tile_by_coodrinates(board[:], capture_square)
@@ -53,11 +61,12 @@ make_move :: proc(position: rl.Vector2, tile: ^Tile) {
 			return
 		}
 
+		captured_piece = captured_tile.piece
 		captured_tile.piece = nil
 	}
 
 	old_tile.piece = nil
-	tile_old_piece := tile.piece
+	tile_old_piece := captured_piece
 	tile.piece = nil
 	tile.piece = piece
 
@@ -69,6 +78,29 @@ make_move :: proc(position: rl.Vector2, tile: ^Tile) {
 	}
 	if piece.type == .PAWN && delta_x == 0 && delta_y == 2 * forward {
 		piece.en_passant = true
+	}
+
+	// Log each completed move, independently of its sound or capture status.
+	files := "abcdefgh"
+	file_index := int(position.x)
+	buffer: [32]u8
+	notation := fmt.bprintf(
+		buffer[:],
+		"%s %s%d",
+		piece_log_name(piece.type),
+		files[file_index:file_index + 1],
+		8 - int(position.y),
+	)
+	chess_ui_add_move(&gui, &hud, player_turn, notation)
+	if captured_piece != nil {
+		chess_ui_add_capture(&gui, &hud, player_turn, captured_piece.type)
+	}
+
+	// pawn promotion
+	if piece.type == .PAWN && (position.y == 0 || position.y == 7) {
+		hud.promotion.chess_peice = piece
+		open_promotion_menu(&gui, &hud.promotion, piece.color)
+		return
 	}
 
 	if (is_castle) {
@@ -85,14 +117,9 @@ make_move :: proc(position: rl.Vector2, tile: ^Tile) {
 	if (piece.type == .KING) {
 		get_king(player_turn).position = position
 	}
-
-	// later we will audit the move here
 }
 
 get_possible_moves :: proc(piece: Chess_Piece, board: []Tile) -> [dynamic]rl.Vector2 {
-	if (selected_piece == nil) {
-		return nil
-	}
 	piece_movement := get_movement(piece)
 	possible_moves: [dynamic]rl.Vector2
 	attack_moves := get_attack(piece)
@@ -110,6 +137,15 @@ get_possible_moves :: proc(piece: Chess_Piece, board: []Tile) -> [dynamic]rl.Vec
 
 			if !found {
 				continue
+			}
+
+			if piece.type == .PAWN && move.x == 0 && (move.y == 2 || move.y == -2) {
+				middle_position := piece.position + rl.Vector2{0, move.y / 2}
+				middle_tile, middle_found := get_tile_by_coodrinates(board, middle_position)
+
+				if !middle_found || middle_tile.piece != nil {
+					continue
+				}
 			}
 
 			tile_piece, piece_found := chess_piece_present(target_tile^)
@@ -210,16 +246,17 @@ is_king_attacked :: proc(board: []Tile, king_color: Color) -> bool {
 filter_only_legal_moves :: proc(
 	board: []Tile,
 	possible_moves: ^[dynamic]rl.Vector2,
+	piece: Chess_Piece,
 ) -> [dynamic]rl.Vector2 {
 	indexes: [dynamic]int
 	for possible_move, index in possible_moves {
 		tiles_copy: [64]Tile
 		pieces_copy: [64]Chess_Piece
 		copy(tiles_copy[:], board)
-		for &tile, index in tiles_copy {
+		for &tile, tile_index in tiles_copy {
 			if tile.piece != nil {
-				pieces_copy[index] = tile.piece^
-				tile.piece = &pieces_copy[index]
+				pieces_copy[tile_index] = tile.piece^
+				tile.piece = &pieces_copy[tile_index]
 			}
 		}
 
@@ -231,7 +268,7 @@ filter_only_legal_moves :: proc(
 			return possible_moves^
 		}
 
-		old_tile, found := get_tile_by_coodrinates(new_board, selected_piece.position)
+		old_tile, found := get_tile_by_coodrinates(new_board, piece.position)
 
 		if !found {
 			return possible_moves^
@@ -241,7 +278,7 @@ filter_only_legal_moves :: proc(
 		position_tile.piece = moving_piece
 		old_tile.piece = nil
 		position_tile.piece.position = possible_move
-		if (is_king_attacked(new_board, player_turn)) {
+		if (is_king_attacked(new_board, piece.color)) {
 			append(&indexes, index)
 		}
 	}
@@ -339,7 +376,7 @@ handle_pawn_attack_moves :: proc(
 	attack_moves: []rl.Vector2,
 	start_flag: bool,
 ) -> bool {
-	flag, index := array_contains_positons(move, attack_moves[:])
+	flag, _ := array_contains_positons(move, attack_moves[:])
 	if flag {
 		return start_flag ? false : true
 	}
@@ -357,7 +394,6 @@ en_passant_check :: proc(
 		return false
 	}
 
-	destination := position + move
 	capture_square := rl.Vector2{position.x, piece.position.y}
 	adjacent_tile, found := get_tile_by_coodrinates(board[:], capture_square)
 	if !found || adjacent_tile.piece == nil {
@@ -386,4 +422,25 @@ array_contains_positons :: proc(
 	}
 
 	return false, -1
+}
+
+has_legal_move :: proc(side: Color) -> bool {
+	for tile in board {
+		piece := tile.piece
+		if piece == nil || piece.color != side {
+			continue
+		}
+
+		moves := get_possible_moves(piece^, board[:])
+		filter_only_legal_moves(board[:], &moves, piece^)
+
+		can_move := len(moves) > 0
+		delete(moves)
+
+		if can_move {
+			return true
+		}
+	}
+
+	return false
 }

@@ -20,11 +20,11 @@ init_sounds :: proc() {
 }
 
 clear_sounds :: proc() {
-	rl.CloseAudioDevice()
 	rl.UnloadSound(move_capture_sound)
 	rl.UnloadSound(move_self_sound)
 	rl.UnloadSound(move_check_sound)
 	rl.UnloadSound(game_end_sound)
 	rl.UnloadSound(castles_sound)
 	rl.UnloadSound(promote_sound)
+	rl.CloseAudioDevice()
 }

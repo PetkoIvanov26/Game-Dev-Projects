@@ -160,3 +160,24 @@ resolve_movement_type :: proc(type: Piece_Type) -> Movement_Type {
 get_king :: proc(color: Color) -> ^Chess_Piece {
 	return .WHITE == color ? &white_king : &black_king
 }
+
+piece_log_name :: proc(type: Piece_Type) -> cstring {
+	log_name: cstring
+
+	switch (type) {
+	case .ROOK:
+		log_name = "rook"
+	case .KNIGHT:
+		log_name = "knight"
+	case .QUEEN:
+		log_name = "queen"
+	case .BISHOP:
+		log_name = "bishop"
+	case .KING:
+		log_name = "king"
+	case .PAWN:
+		log_name = "pawn"
+	}
+
+	return log_name
+}
